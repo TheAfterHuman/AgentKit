@@ -11,13 +11,9 @@ import Foundation
 public protocol LLMProvider: Sendable {
 
     /// Generates a complete response for the supplied request.
-    func generate(
-        request: ProviderRequest
-    ) async throws -> ProviderResponse
+    func generate(request: ProviderRequest) async throws -> ProviderResponse
 
     /// Streams a response incrementally from the provider.
-    func stream(
-        request: ProviderRequest
-    ) -> AsyncThrowingStream<ProviderStreamEvent, Error>
+    func stream(request: ProviderRequest) -> AsyncThrowingStream<ProviderStreamEvent, Error>
 }
 

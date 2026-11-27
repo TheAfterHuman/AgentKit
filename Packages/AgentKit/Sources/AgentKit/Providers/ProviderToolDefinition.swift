@@ -9,20 +9,14 @@ import Foundation
 
 /// Describes a tool that an LLM provider can make available to a model.
 public struct ProviderToolDefinition: Sendable, Equatable {
-
-    /// Unique name of the tool.
     public let name: String
-
-    /// Explains what the tool does.
     public let description: String
-
-    /// JSON Schema describing the tool's input arguments.
-    public let parameters: String
+    public let parameters: [String: JSONValue]
 
     public init(
         name: String,
         description: String,
-        parameters: String
+        parameters: [String: JSONValue]
     ) {
         self.name = name
         self.description = description

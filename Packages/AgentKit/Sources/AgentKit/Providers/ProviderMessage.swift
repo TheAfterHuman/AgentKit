@@ -10,6 +10,7 @@ import Foundation
 public struct ProviderMessage: Sendable, Equatable {
     public enum Role: String, Sendable, Codable {
         case system
+        case developer
         case user
         case assistant
         case tool
