@@ -11,7 +11,10 @@ let package = Package(
         .macOS(.v13)
     ],
     dependencies: [
-        .package(path: "../../Packages/AgentKit")
+        .package(
+            name: "AgentKit",
+            path: "../../Packages/AgentKit"
+        )
     ],
     targets: [
         .executableTarget(
