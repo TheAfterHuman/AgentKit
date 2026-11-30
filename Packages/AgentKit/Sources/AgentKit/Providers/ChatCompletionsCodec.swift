@@ -16,6 +16,20 @@ public struct ChatCompletionsCodec: Sendable {
     public func encodeRequest(
         _ request: ProviderRequest
     ) throws -> Data {
+        try encodeRequest(request, stream: nil)
+    }
+
+    public func encodeStreamingRequest(
+        _ request: ProviderRequest
+    ) throws -> Data {
+        try encodeRequest(request, stream: true)
+    }
+
+    private func encodeRequest(
+        _ request: ProviderRequest,
+        stream: Bool?
+    ) throws -> Data {
+
         let messages = request.messages.map { message in
             ChatMessage(
                 role: message.role.rawValue,
@@ -52,17 +66,19 @@ public struct ChatCompletionsCodec: Sendable {
             messages: messages,
             tools: tools.isEmpty ? nil : tools,
             maxCompletionTokens: request.maxOutputTokens,
-            temperature: request.temperature
+            temperature: request.temperature,
+            stream: stream
         )
 
         return try JSONEncoder().encode(body)
     }
 
-    // MARK: - Response Decoding
+    // MARK: - Non-streaming Response Decoding
 
     public func decodeResponse(
         _ data: Data
     ) throws -> ProviderResponse {
+
         let response: ChatResponse
 
         do {
@@ -97,6 +113,92 @@ public struct ChatCompletionsCodec: Sendable {
         )
     }
 
+    // MARK: - Streaming Response Decoding
+
+    public func decodeStreamingEvent(
+        _ event: ServerSentEvent
+    ) throws -> [ProviderStreamEvent] {
+
+        // [DONE] is the protocol's stream-termination marker.
+        // The provider layer handles terminating the stream.
+        guard event.data != "[DONE]" else {
+            return []
+        }
+
+        let chunk: ChatStreamingChunk
+
+        do {
+            chunk = try JSONDecoder().decode(
+                ChatStreamingChunk.self,
+                from: Data(event.data.utf8)
+            )
+        } catch {
+            throw ProviderError.invalidResponse(
+                "Unable to decode streaming response: \(error)"
+            )
+        }
+
+        var events: [ProviderStreamEvent] = []
+
+        // Process every response choice in this payload.
+        for choice in chunk.choices {
+            guard let delta = choice.delta else {
+                if let finishReason = choice.finishReason {
+                    events.append(
+                        .completed(
+                            choiceIndex: choice.index,
+                            reason: mapFinishReason(finishReason)
+                        )
+                    )
+                }
+                continue
+            }
+
+            if let content = delta.content, !content.isEmpty {
+                events.append(
+                    .textDelta(
+                        choiceIndex: choice.index,
+                        text: content
+                    )
+                )
+            }
+
+            // One choice can contain multiple tool-call deltas.
+            for toolCall in delta.toolCalls ?? [] {
+                guard toolCall.index >= 0 else {
+                    throw ProviderError.invalidResponse(
+                        "Invalid tool-call index."
+                    )
+                }
+
+                let toolDelta = ProviderToolCallDelta(
+                    index: toolCall.index,
+                    id: toolCall.id,
+                    name: toolCall.function?.name,
+                    arguments: toolCall.function?.arguments
+                )
+
+                events.append(
+                    .toolCallDelta(
+                        choiceIndex: choice.index,
+                        delta: toolDelta
+                    )
+                )
+            }
+
+            if let finishReason = choice.finishReason {
+                events.append(
+                    .completed(
+                        choiceIndex: choice.index,
+                        reason: mapFinishReason(finishReason)
+                    )
+                )
+            }
+        }
+
+        return events
+    }
+
     // MARK: - Finish Reason Mapping
 
     private func mapFinishReason(
@@ -123,6 +225,7 @@ private struct ChatRequestBody: Encodable {
     let tools: [ChatToolDefinition]?
     let maxCompletionTokens: Int?
     let temperature: Double?
+    let stream: Bool?
 
     enum CodingKeys: String, CodingKey {
         case model
@@ -130,6 +233,7 @@ private struct ChatRequestBody: Encodable {
         case tools
         case maxCompletionTokens = "max_completion_tokens"
         case temperature
+        case stream
     }
 }
 
@@ -171,7 +275,7 @@ private struct ChatFunctionCall: Codable {
     let arguments: String
 }
 
-// MARK: - API Response Models
+// MARK: - Non-streaming API Response Models
 
 private struct ChatResponse: Decodable {
     let choices: [ChatChoice]
@@ -195,4 +299,43 @@ private struct ChatResponseMessage: Decodable {
         case content
         case toolCalls = "tool_calls"
     }
+}
+
+// MARK: - Streaming API Response Models
+
+private struct ChatStreamingChunk: Decodable {
+    let choices: [ChatStreamingChoice]
+}
+
+private struct ChatStreamingChoice: Decodable {
+    let index: Int
+    let delta: ChatStreamingDelta?
+    let finishReason: String?
+
+    enum CodingKeys: String, CodingKey {
+        case index
+        case delta
+        case finishReason = "finish_reason"
+    }
+}
+
+private struct ChatStreamingDelta: Decodable {
+    let content: String?
+    let toolCalls: [ChatStreamingToolCall]?
+
+    enum CodingKeys: String, CodingKey {
+        case content
+        case toolCalls = "tool_calls"
+    }
+}
+
+private struct ChatStreamingToolCall: Decodable {
+    let index: Int
+    let id: String?
+    let function: ChatStreamingFunction?
+}
+
+private struct ChatStreamingFunction: Decodable {
+    let name: String?
+    let arguments: String?
 }

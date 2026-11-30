@@ -19,9 +19,22 @@ struct MockLLMProvider: LLMProvider {
     func stream(
         request: ProviderRequest
     ) -> AsyncThrowingStream<ProviderStreamEvent, Error> {
+
         AsyncThrowingStream { continuation in
-            continuation.yield(.textDelta(response.text ?? ""))
-            continuation.yield(.completed(response.finishReason))
+            continuation.yield(
+                .textDelta(
+                    choiceIndex: 0,
+                    text: response.text ?? ""
+                )
+            )
+
+            continuation.yield(
+                .completed(
+                    choiceIndex: 0,
+                    reason: response.finishReason
+                )
+            )
+
             continuation.finish()
         }
     }

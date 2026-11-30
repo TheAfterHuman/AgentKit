@@ -4,17 +4,23 @@
 //
 //  Created by Ajay S on 19/11/26.
 //
+
 import Foundation
 
-/// Represents an incremental event emitted by an LLM provider.
 public enum ProviderStreamEvent: Sendable, Equatable {
-    case textDelta(String)
-    case toolCallDelta(ProviderToolCallDelta)
-    case completed(ProviderResponse.FinishReason)
+    case textDelta(choiceIndex: Int, text: String)
+    case toolCallDelta(
+        choiceIndex: Int,
+        delta: ProviderToolCallDelta
+    )
+    case completed(
+        choiceIndex: Int,
+        reason: ProviderResponse.FinishReason
+    )
 }
 
-/// Represents a partial update to a tool call during streaming.
 public struct ProviderToolCallDelta: Sendable, Equatable {
+    /// Identifies the tool call within a response choice.
     public let index: Int
     public let id: String?
     public let name: String?

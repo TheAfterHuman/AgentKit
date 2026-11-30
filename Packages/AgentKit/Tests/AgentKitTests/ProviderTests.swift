@@ -53,8 +53,8 @@ struct ProviderTests {
         }
 
         #expect(events == [
-            .textDelta("Hello"),
-            .completed(.stop)
+            .textDelta(choiceIndex: 0, text: "Hello"),
+            .completed(choiceIndex: 0, reason: .stop)
         ])
     }
 }
