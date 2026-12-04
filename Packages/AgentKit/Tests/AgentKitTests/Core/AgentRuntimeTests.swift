@@ -178,6 +178,63 @@ final class AgentRuntimeTests: XCTestCase {
         )
     }
     
+    func testRunRecordsMalformedToolArguments() async throws {
+        let registry = ToolRegistry()
+
+        try await registry.register(
+            AgentTool(
+                name: "get_balance",
+                description: "Gets account balance",
+                parameters: .object([:])
+            ) { _ in
+                .number(1500)
+            }
+        )
+
+        let provider = MockLLMProvider(
+            responses: [
+                ProviderResponse(
+                    toolCalls: [
+                        ProviderToolCall(
+                            id: "call-1",
+                            name: "get_balance",
+                            arguments: "{invalid-json"
+                        )
+                    ],
+                    finishReason: .toolCalls
+                ),
+                ProviderResponse(
+                    text: "I couldn't process that request.",
+                    finishReason: .stop
+                )
+            ]
+        )
+
+        let runtime = AgentRuntime(
+            provider: provider,
+            model: "test-model",
+            tools: registry,
+            configuration: try AgentConfiguration()
+        )
+
+        let response = try await runtime.run("Get my balance")
+
+        XCTAssertTrue(response.isCompleted)
+        XCTAssertEqual(response.iterations, 2)
+        XCTAssertEqual(response.actions.count, 1)
+        XCTAssertEqual(response.actions.first?.status, .failure)
+        XCTAssertNotNil(response.actions.first?.errorMessage)
+
+        let requests = provider.requests()
+        let toolMessages = requests[1].messages.filter {
+            $0.role == .tool
+        }
+
+        XCTAssertEqual(toolMessages.count, 1)
+        XCTAssertTrue(toolMessages[0].content.contains("error"))
+    }
+
+    
     func testRunRespectsMaxConcurrentToolCalls() async throws {
         let tracker = ConcurrencyTracker()
 
@@ -342,8 +399,258 @@ final class AgentRuntimeTests: XCTestCase {
             // Expected.
         }
     }
-}
+    
+    func testRunPropagatesProviderFailure() async throws {
+        let provider = MockLLMProvider(responses: [])
 
+        let runtime = AgentRuntime(
+            provider: provider,
+            model: "test-model",
+            tools: nil,
+            configuration: try AgentConfiguration()
+        )
+
+        do {
+            _ = try await runtime.run("Say hello")
+            XCTFail("Expected provider failure.")
+        } catch let error as AgentError {
+            guard case .providerError(let message) = error else {
+                return XCTFail("Unexpected AgentError: \(error)")
+            }
+
+            XCTAssertEqual(message, "No mock response available.")
+        }
+    }
+    
+    func testRunRecordsMixedToolExecutionResults() async throws {
+        let registry = ToolRegistry()
+
+        try await registry.register(
+            AgentTool(
+                name: "successful_tool",
+                description: "A tool that succeeds",
+                parameters: .object([:])
+            ) { _ in
+                .string("success")
+            }
+        )
+
+        try await registry.register(
+            AgentTool(
+                name: "failing_tool",
+                description: "A tool that fails",
+                parameters: .object([:])
+            ) { _ in
+                throw ToolError.executionFailed("Simulated failure")
+            }
+        )
+
+        let provider = MockLLMProvider(
+            responses: [
+                ProviderResponse(
+                    toolCalls: [
+                        ProviderToolCall(
+                            id: "call-1",
+                            name: "successful_tool",
+                            arguments: "{}"
+                        ),
+                        ProviderToolCall(
+                            id: "call-2",
+                            name: "failing_tool",
+                            arguments: "{}"
+                        )
+                    ],
+                    finishReason: .toolCalls
+                ),
+                ProviderResponse(
+                    text: "One tool succeeded and one failed.",
+                    finishReason: .stop
+                )
+            ]
+        )
+
+        let runtime = AgentRuntime(
+            provider: provider,
+            model: "test-model",
+            tools: registry,
+            configuration: try AgentConfiguration(
+                maxConcurrentToolCalls: 2
+            )
+        )
+
+        let response = try await runtime.run("Run both tools")
+
+        XCTAssertTrue(response.isCompleted)
+        XCTAssertEqual(response.iterations, 2)
+        XCTAssertEqual(response.actions.count, 2)
+
+        XCTAssertEqual(response.actions[0].status, .success)
+        XCTAssertEqual(response.actions[1].status, .failure)
+
+        XCTAssertEqual(
+            response.actions[1].errorMessage,
+            "executionFailed(\"Simulated failure\")"
+        )
+
+        let requests = provider.requests()
+        let toolMessages = requests[1].messages.filter {
+            $0.role == .tool
+        }
+
+        XCTAssertEqual(toolMessages.count, 2)
+        XCTAssertEqual(toolMessages[0].toolCallID, "call-1")
+        XCTAssertEqual(toolMessages[1].toolCallID, "call-2")
+    }
+    
+    func testRunPropagatesCancellationToConcurrentTools() async throws {
+        let tracker = ConcurrentCancellationTracker()
+        let registry = ToolRegistry()
+
+        for name in ["tool_a", "tool_b"] {
+            try await registry.register(
+                AgentTool(
+                    name: name,
+                    description: "A slow tool",
+                    parameters: .object([:])
+                ) { _ in
+                    await tracker.markStarted()
+
+                    do {
+                        try await Task.sleep(for: .seconds(30))
+                        return .string("completed")
+                    } catch is CancellationError {
+                        await tracker.markCancelled()
+                        throw CancellationError()
+                    }
+                }
+            )
+        }
+
+        let provider = MockLLMProvider(
+            responses: [
+                ProviderResponse(
+                    toolCalls: [
+                        ProviderToolCall(id: "1", name: "tool_a", arguments: "{}"),
+                        ProviderToolCall(id: "2", name: "tool_b", arguments: "{}")
+                    ],
+                    finishReason: .toolCalls
+                )
+            ]
+        )
+
+        let runtime = AgentRuntime(
+            provider: provider,
+            model: "test-model",
+            tools: registry,
+            configuration: try AgentConfiguration(
+                maxConcurrentToolCalls: 2
+            )
+        )
+
+        let task = Task {
+            try await runtime.run("Execute both tools")
+        }
+
+        var bothStarted = false
+
+        for _ in 0..<100 {
+            if await tracker.startedCount() == 2 {
+                bothStarted = true
+                break
+            }
+
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        guard bothStarted else {
+            task.cancel()
+            _ = try? await task.value
+            XCTFail("Both tools should have started.")
+            return
+        }
+
+        task.cancel()
+
+        do {
+            _ = try await task.value
+            XCTFail("Expected cancellation.")
+        } catch is CancellationError {
+            // Expected.
+        }
+
+        let cancelledCount = await tracker.cancelledCount()
+        XCTAssertEqual(cancelledCount, 2)
+    }
+    
+    func testRunExecutesToolsOnFinalAllowedIteration() async throws {
+        let registry = ToolRegistry()
+
+        try await registry.register(
+            AgentTool(
+                name: "final_tool",
+                description: "A test tool",
+                parameters: .object([:])
+            ) { _ in
+                .string("executed")
+            }
+        )
+
+        let provider = MockLLMProvider(
+            responses: [
+                ProviderResponse(
+                    text: "Executing final tool",
+                    toolCalls: [
+                        ProviderToolCall(
+                            id: "call-1",
+                            name: "final_tool",
+                            arguments: "{}"
+                        )
+                    ],
+                    finishReason: .toolCalls
+                )
+            ]
+        )
+
+        let runtime = AgentRuntime(
+            provider: provider,
+            model: "test-model",
+            tools: registry,
+            configuration: try AgentConfiguration(maxIterations: 1)
+        )
+
+        let response = try await runtime.run("Execute the tool")
+
+        XCTAssertFalse(response.isCompleted)
+        XCTAssertEqual(response.iterations, 1)
+        XCTAssertEqual(response.actions.count, 1)
+        XCTAssertEqual(response.actions.first?.status, .success)
+        XCTAssertEqual(provider.requests().count, 1)
+    }
+    
+    func testRunHandlesEmptyProviderResponse() async throws {
+        let provider = MockLLMProvider(
+            response: ProviderResponse(
+                text: nil,
+                toolCalls: [],
+                finishReason: .unknown
+            )
+        )
+
+        let runtime = AgentRuntime(
+            provider: provider,
+            model: "test-model",
+            tools: nil,
+            configuration: try AgentConfiguration()
+        )
+
+        let response = try await runtime.run("Say hello")
+
+        XCTAssertEqual(response.text, "")
+        XCTAssertFalse(response.isCompleted)
+        XCTAssertEqual(response.iterations, 1)
+        XCTAssertTrue(response.actions.isEmpty)
+    }
+}
 
 private actor ConcurrencyTracker {
     private var active = 0
@@ -360,5 +667,26 @@ private actor ConcurrencyTracker {
 
     func maximum() -> Int {
         maximumActive
+    }
+}
+
+private actor ConcurrentCancellationTracker {
+    private var started = 0
+    private var cancelled = 0
+
+    func markStarted() {
+        started += 1
+    }
+
+    func markCancelled() {
+        cancelled += 1
+    }
+
+    func startedCount() -> Int {
+        started
+    }
+
+    func cancelledCount() -> Int {
+        cancelled
     }
 }
