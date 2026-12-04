@@ -120,21 +120,37 @@ public struct ChatCompletionsCodec: Sendable {
     ) throws -> [ProviderStreamEvent] {
 
         // [DONE] is the protocol's stream-termination marker.
-        // The provider layer handles terminating the stream.
         guard event.data != "[DONE]" else {
             return []
+        }
+
+        let data = Data(event.data.utf8)
+        let decoder = JSONDecoder()
+
+        // Detect provider-level errors, including errors
+        // returned with HTTP 200.
+        if let errorResponse = try? decoder.decode(
+            ChatStreamingError.self,
+            from: data
+        ) {
+            throw ProviderError.apiError(
+                statusCode: 200,
+                message: errorResponse.error.message,
+                type: errorResponse.error.type,
+                code: errorResponse.error.code
+            )
         }
 
         let chunk: ChatStreamingChunk
 
         do {
-            chunk = try JSONDecoder().decode(
+            chunk = try decoder.decode(
                 ChatStreamingChunk.self,
-                from: Data(event.data.utf8)
+                from: data
             )
         } catch {
             throw ProviderError.invalidResponse(
-                "Unable to decode streaming response: \(error)"
+                "Unable to decode streaming event: \(error)"
             )
         }
 
@@ -339,3 +355,22 @@ private struct ChatStreamingFunction: Decodable {
     let name: String?
     let arguments: String?
 }
+
+// MARK: - Streaming Error Model
+
+private struct ChatStreamingError: Decodable {
+    let error: APIErrorDetails
+}
+
+// MARK: - API Error Models
+
+private struct APIErrorResponse: Decodable {
+    let error: APIErrorDetails
+}
+
+private struct APIErrorDetails: Decodable {
+    let message: String
+    let type: String?
+    let code: String?
+}
+

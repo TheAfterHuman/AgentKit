@@ -7,11 +7,16 @@ import AgentKit
 @main
 struct GroqLiveTest {
 
+    // MARK: - Configuration
+
+    private static let modelName = "openai/gpt-oss-120b"
+
     static func main() async throws {
         try await testTextGeneration()
         try await testToolCalling()
         try await testTextStreaming()
         try await testToolCallStreaming()
+        try await testAgentEndToEnd()
     }
 
     // MARK: - Live Tests
@@ -24,7 +29,7 @@ struct GroqLiveTest {
 
         let response = try await provider.generate(
             request: ProviderRequest(
-                model: "qwen/qwen3.8-27b",
+                model: modelName,
                 messages: [
                     ProviderMessage(
                         role: .user,
@@ -68,7 +73,7 @@ struct GroqLiveTest {
         let provider = try makeProvider()
 
         let request = ProviderRequest(
-            model: "qwen/qwen3.8-27b",
+            model: modelName,
             messages: [
                 ProviderMessage(
                     role: .user,
@@ -155,12 +160,77 @@ struct GroqLiveTest {
         print("Tool-call streaming successful.")
     }
 
+    // MARK: - Agent End-to-End Test
+
+    static func testAgentEndToEnd() async throws {
+
+        print("\n--- AgentKit End-to-End Test ---")
+
+        let provider = try makeProvider()
+        let registry = ToolRegistry()
+
+        let addNumbers = try AgentTool(
+            name: "add_numbers",
+            description: "Adds two integers.",
+            parameters: .object([
+                "type": .string("object"),
+                "properties": .object([
+                    "a": .object(["type": .string("integer")]),
+                    "b": .object(["type": .string("integer")])
+                ]),
+                "required": .array([
+                    .string("a"),
+                    .string("b")
+                ])
+            ])
+        ) { arguments in
+
+            guard case .integer(let a)? = arguments["a"],
+                  case .integer(let b)? = arguments["b"] else {
+                throw ToolError.invalidArguments(
+                    "Expected integer arguments."
+                )
+            }
+
+            return .integer(a + b)
+        }
+
+        try await registry.register(addNumbers)
+
+        let agent = try Agent(
+            provider: provider,
+            model: modelName,
+            tools: registry
+        )
+
+        let response = try await agent.run(
+            "Call the tool named exactly add_numbers with a = 17 and b = 25. Do not call any other tool. After receiving its result, return the answer."
+        )
+
+        print("Response: \(response.text)")
+        print("Completed: \(response.isCompleted)")
+        print("Iterations: \(response.iterations)")
+        print("Actions: \(response.actions)")
+
+        guard response.isCompleted,
+              response.actions.contains(where: {
+                  $0.actionName == "add_numbers" && $0.status == .success
+              }),
+              response.text.contains("42") else {
+            throw AgentError.executionFailed(
+                "Agent end-to-end validation failed."
+            )
+        }
+
+        print("AgentKit end-to-end test successful.")
+    }
+
     // MARK: - Shared Tool Request
 
     static func makeToolRequest() -> ProviderRequest {
 
         ProviderRequest(
-            model: "qwen/qwen3.8-27b",
+            model: modelName,
             messages: [
                 ProviderMessage(
                     role: .user,
@@ -216,5 +286,6 @@ struct GroqLiveTest {
         )
     }
 }
+
 
 

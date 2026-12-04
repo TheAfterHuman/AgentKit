@@ -18,10 +18,7 @@ final class ChatCompletionsCodecTests: XCTestCase {
         let request = ProviderRequest(
             model: "qwen/qwen3.8-27b",
             messages: [
-                ProviderMessage(
-                    role: .user,
-                    content: "Hello"
-                )
+                ProviderMessage(role: .user, content: "Hello")
             ]
         )
 
@@ -168,4 +165,51 @@ final class ChatCompletionsCodecTests: XCTestCase {
             }
         }
     }
+
+    // MARK: - Streaming Response Decoding
+
+    func testDecodeStreamingAPIError() {
+        let json = """
+        {
+            "error": {
+                "message": "Rate limit exceeded",
+                "type": "rate_limit_error",
+                "code": "rate_limit_exceeded"
+            }
+        }
+        """
+
+        let event = ServerSentEvent(data: json)
+
+        XCTAssertThrowsError(
+            try codec.decodeStreamingEvent(event)
+        ) { error in
+            guard case ProviderError.apiError(
+                let statusCode,
+                let message,
+                let type,
+                let code
+            ) = error else {
+                return XCTFail("Expected ProviderError.apiError")
+            }
+
+            XCTAssertEqual(statusCode, 200)
+            XCTAssertEqual(message, "Rate limit exceeded")
+            XCTAssertEqual(type, "rate_limit_error")
+            XCTAssertEqual(code, "rate_limit_exceeded")
+        }
+    }
+
+    func testDecodeMalformedStreamingPayload() {
+        let event = ServerSentEvent(data: "not valid JSON")
+
+        XCTAssertThrowsError(
+            try codec.decodeStreamingEvent(event)
+        ) { error in
+            guard case ProviderError.invalidResponse = error else {
+                return XCTFail("Expected ProviderError.invalidResponse")
+            }
+        }
+    }
 }
+
