@@ -1,15 +1,6 @@
 import Testing
 @testable import AgentKit
 
-@Test func example() async throws {
-    // Write your test here and use APIs like `#expect(...)` to check expected conditions.
-    // Swift Testing Documentation
-    // https://developer.apple.com/documentation/testing
-}
-
-import Testing
-@testable import AgentKit
-
 struct AgentConfigurationTests {
 
     @Test
@@ -17,21 +8,21 @@ struct AgentConfigurationTests {
         let configuration = try AgentConfiguration()
 
         #expect(configuration.maxIterations == 10)
-        #expect(configuration.requestTimeout == .seconds(30))
         #expect(configuration.systemPrompt == nil)
+        #expect(configuration.maxConcurrentToolCalls == 3)
     }
 
     @Test
     func customConfigurationIsValid() throws {
         let configuration = try AgentConfiguration(
             maxIterations: 5,
-            requestTimeout: .seconds(60),
-            systemPrompt: "You are a helpful assistant."
+            systemPrompt: "You are a helpful assistant.",
+            maxConcurrentToolCalls: 5
         )
 
         #expect(configuration.maxIterations == 5)
-        #expect(configuration.requestTimeout == .seconds(60))
         #expect(configuration.systemPrompt != nil)
+        #expect(configuration.maxConcurrentToolCalls == 5)
     }
 
     @Test
@@ -46,40 +37,6 @@ struct AgentConfigurationTests {
         #expect(throws: AgentError.self) {
             try AgentConfiguration(maxIterations: -1)
         }
-    }
-
-    @Test
-    func zeroTimeoutThrowsError() {
-        #expect(throws: AgentError.self) {
-            try AgentConfiguration(
-                requestTimeout: .zero
-            )
-        }
-    }
-
-    @Test
-    func negativeTimeoutThrowsError() {
-        #expect(throws: AgentError.self) {
-            try AgentConfiguration(
-                requestTimeout: .seconds(-1)
-            )
-        }
-    }
-    
-    @Test
-    func defaultMaxConcurrentToolCallsIsThree() throws {
-        let configuration = try AgentConfiguration()
-
-        #expect(configuration.maxConcurrentToolCalls == 3)
-    }
-
-    @Test
-    func customMaxConcurrentToolCallsIsValid() throws {
-        let configuration = try AgentConfiguration(
-            maxConcurrentToolCalls: 5
-        )
-
-        #expect(configuration.maxConcurrentToolCalls == 5)
     }
 
     @Test

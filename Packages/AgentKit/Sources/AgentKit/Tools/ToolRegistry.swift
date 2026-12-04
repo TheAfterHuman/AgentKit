@@ -45,6 +45,8 @@ public actor ToolRegistry {
 
         do {
             return try await tool.execute(arguments: arguments)
+        } catch is CancellationError {
+            throw CancellationError()
         } catch let error as ToolError {
             throw error
         } catch {

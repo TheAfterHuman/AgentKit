@@ -22,7 +22,21 @@ public struct AgentTool: Sendable {
         description: String,
         parameters: JSONValue,
         handler: @escaping Handler
-    ) {
+    ) throws {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw ToolError.invalidDefinition("Tool name cannot be empty.")
+        }
+
+        guard !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw ToolError.invalidDefinition("Tool description cannot be empty.")
+        }
+
+        guard case .object = parameters else {
+            throw ToolError.invalidDefinition(
+                "Tool parameters must be a JSON object."
+            )
+        }
+
         self.name = name
         self.description = description
         self.parameters = parameters
@@ -35,4 +49,5 @@ public struct AgentTool: Sendable {
         try await handler(arguments)
     }
 }
+
 

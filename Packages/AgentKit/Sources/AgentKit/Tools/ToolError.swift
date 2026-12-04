@@ -12,5 +12,6 @@ public enum ToolError: Error, Sendable, Equatable {
     case unknownTool(String)
     case invalidArguments(String)
     case executionFailed(String)
+    case invalidDefinition(String)
 }
 

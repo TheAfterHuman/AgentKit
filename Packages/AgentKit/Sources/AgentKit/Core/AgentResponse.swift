@@ -7,7 +7,7 @@
 
 import Foundation
 
-public struct AgentResponse: Sendable {
+public struct AgentResponse: Sendable, Equatable {
 
     /// The agent's natural-language response.
     public let text: String
@@ -15,8 +15,21 @@ public struct AgentResponse: Sendable {
     /// Whether the requested task was completed successfully.
     public let isCompleted: Bool
 
-    public init(text: String, isCompleted: Bool) {
+    /// Number of LLM reasoning iterations.
+    public let iterations: Int
+
+    /// Record of action execution attempts.
+    public let actions: [ActionResult]
+
+    public init(
+        text: String,
+        isCompleted: Bool,
+        iterations: Int,
+        actions: [ActionResult]
+    ) {
         self.text = text
         self.isCompleted = isCompleted
+        self.iterations = iterations
+        self.actions = actions
     }
 }

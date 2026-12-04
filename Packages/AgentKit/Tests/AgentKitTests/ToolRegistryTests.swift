@@ -15,7 +15,7 @@ struct ToolRegistryTests {
     @Test
     func testRegisterTool() async throws {
         let registry = ToolRegistry()
-        let tool = makeTool(name: "get_balance")
+        let tool = try makeTool(name: "get_balance")
 
         try await registry.register(tool)
 
@@ -27,7 +27,7 @@ struct ToolRegistryTests {
     @Test
     func testRejectDuplicateToolRegistration() async throws {
         let registry = ToolRegistry()
-        let tool = makeTool(name: "get_balance")
+        let tool = try makeTool(name: "get_balance")
 
         try await registry.register(tool)
 
@@ -69,7 +69,7 @@ struct ToolRegistryTests {
     func testExecuteToolSuccessfully() async throws {
         let registry = ToolRegistry()
 
-        let tool = AgentTool(
+        let tool = try AgentTool(
             name: "add_numbers",
             description: "Adds two numbers",
             parameters: .object([:])
@@ -114,7 +114,7 @@ struct ToolRegistryTests {
     func testToolExecutionFailure() async throws {
         let registry = ToolRegistry()
 
-        let tool = AgentTool(
+        let tool = try AgentTool(
             name: "failing_tool",
             description: "A tool that fails",
             parameters: .object([:])
@@ -138,8 +138,8 @@ struct ToolRegistryTests {
         }
     }
 
-    private func makeTool(name: String) -> AgentTool {
-        AgentTool(
+    private func makeTool(name: String) throws -> AgentTool {
+        try AgentTool(
             name: name,
             description: "Test tool",
             parameters: .object([:])
