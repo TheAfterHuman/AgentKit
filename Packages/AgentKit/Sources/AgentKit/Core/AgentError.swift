@@ -7,7 +7,7 @@
 
 import Foundation
 
-public enum AgentError: Error, Sendable {
+public enum AgentError: Error, Sendable, LocalizedError {
 
     /// The agent configuration is invalid.
     case invalidConfiguration(String)
@@ -32,4 +32,32 @@ public enum AgentError: Error, Sendable {
 
     /// The operation was cancelled.
     case cancelled
+    
+    public var errorDescription: String? {
+        switch self {
+        case .invalidConfiguration(let message):
+            return "Invalid AgentKit configuration: \(message)"
+
+        case .providerNotConfigured:
+            return "No LLM provider has been configured."
+
+        case .providerError(let message):
+            return "AgentKit provider error: \(message)"
+
+        case .maxIterationsExceeded:
+            return "Agent reached its maximum reasoning iterations."
+
+        case .toolNotFound(let name):
+            return "Tool '\(name)' was not found in the registry."
+
+        case .approvalRequired(let message):
+            return "Action requires approval: \(message)"
+
+        case .executionFailed(let message):
+            return "Action execution failed: \(message)"
+
+        case .cancelled:
+            return "Agent execution was cancelled."
+        }
+    }
 }

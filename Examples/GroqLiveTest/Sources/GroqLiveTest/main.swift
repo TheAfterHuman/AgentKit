@@ -12,11 +12,36 @@ struct GroqLiveTest {
     private static let modelName = "openai/gpt-oss-120b"
 
     static func main() async throws {
-        try await testTextGeneration()
-        try await testToolCalling()
-        try await testTextStreaming()
-        try await testToolCallStreaming()
-        try await testAgentEndToEnd()
+        do {
+            try await testTextGeneration()
+        } catch {
+            print("\n❌ testTextGeneration failed")
+            print(error.localizedDescription)
+        }
+        do {
+            try await testToolCalling()
+        } catch {
+            print("\n❌ testToolCalling failed")
+            print(error.localizedDescription)
+        }
+        do {
+            try await testTextStreaming()
+        } catch {
+            print("\n❌ testTextStreaming failed")
+            print(error.localizedDescription)
+        }
+        do {
+            try await testToolCallStreaming()
+        } catch {
+            print("\n❌ testToolCallStreaming failed")
+            print(error.localizedDescription)
+        }
+        do {
+            try await testAgentEndToEnd()
+        } catch {
+            print("\n❌ testAgentEndToEnd failed")
+            print(error.localizedDescription)
+        }
     }
 
     // MARK: - Live Tests
