@@ -65,4 +65,34 @@ struct AgentConfigurationTests {
             )
         }
     }
+    
+    @Test
+    func defaultMaxConcurrentToolCallsIsThree() throws {
+        let configuration = try AgentConfiguration()
+
+        #expect(configuration.maxConcurrentToolCalls == 3)
+    }
+
+    @Test
+    func customMaxConcurrentToolCallsIsValid() throws {
+        let configuration = try AgentConfiguration(
+            maxConcurrentToolCalls: 5
+        )
+
+        #expect(configuration.maxConcurrentToolCalls == 5)
+    }
+
+    @Test
+    func zeroConcurrentToolCallsThrowsError() {
+        #expect(throws: AgentError.self) {
+            try AgentConfiguration(maxConcurrentToolCalls: 0)
+        }
+    }
+
+    @Test
+    func negativeConcurrentToolCallsThrowsError() {
+        #expect(throws: AgentError.self) {
+            try AgentConfiguration(maxConcurrentToolCalls: -1)
+        }
+    }
 }
