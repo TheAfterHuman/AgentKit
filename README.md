@@ -93,7 +93,6 @@ AgentKit/
 │
 └── Packages/
     └── AgentKit/
-        ├── README.md
         ├── Package.swift
         ├── Sources/
         │   └── AgentKit/
