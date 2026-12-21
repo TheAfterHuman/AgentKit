@@ -1,5 +1,5 @@
 //
-//  AgentTool.swift
+//  DeveloperTool.swift
 //  AgentKit
 //
 //  Created by Ajay S on 30/11/26.
@@ -8,7 +8,7 @@
 import Foundation
 
 /// Represents an executable tool that an agent can invoke.
-public struct AgentTool: Sendable {
+public struct DeveloperTool: AgentAction {
     public typealias Arguments = [String: JSONValue]
     public typealias Handler = @Sendable (Arguments) async throws -> JSONValue
 

@@ -10,7 +10,7 @@ import Foundation
 actor AgentRuntime {
     private let provider: any LLMProvider
     private let model: String
-    private let tools: ToolRegistry?
+    private let actionResolver: ActionResolver
     private let configuration: AgentConfiguration
 
     init(
@@ -21,7 +21,7 @@ actor AgentRuntime {
     ) {
         self.provider = provider
         self.model = model
-        self.tools = tools
+        self.actionResolver = ActionResolver(tools: tools)
         self.configuration = configuration
     }
 
@@ -81,7 +81,9 @@ actor AgentRuntime {
 
             // Append results in the original tool-call order.
             for outcome in outcomes {
-                actions.append(outcome.actionResult)
+                if let actionResult = outcome.actionResult {
+                    actions.append(actionResult)
+                }
 
                 messages.append(
                     ProviderMessage(
@@ -103,35 +105,37 @@ actor AgentRuntime {
         )
     }
 
+    // MARK: - Tool Definitions
+
     private func toolDefinitions() async throws
         -> [ProviderToolDefinition] {
 
-        guard let tools else {
-            return []
-        }
+        let resolvedActions = await actionResolver.allActions()
 
-        let registeredTools = await tools.allTools()
-
-        return try registeredTools.map { tool in
-            guard case .object(let parameters) = tool.parameters else {
+        return try resolvedActions.map { action in
+            guard case .object(let parameters) = action.parameters else {
                 throw AgentError.executionFailed(
-                    "Tool '\(tool.name)' must have an object parameter schema."
+                    "Action '\(action.name)' must have an object parameter schema."
                 )
             }
 
             return ProviderToolDefinition(
-                name: tool.name,
-                description: tool.description,
+                name: action.name,
+                description: action.description,
                 parameters: parameters
             )
         }
     }
+
+    // MARK: - Action Execution
 
     private func executeToolCalls(
         _ calls: [ProviderToolCall]
     ) async throws -> [ToolExecutionOutcome] {
 
         let limit = configuration.maxConcurrentToolCalls
+        let resolver = actionResolver
+
         var outcomes: [ToolExecutionOutcome] = []
 
         for start in stride(from: 0, to: calls.count, by: limit) {
@@ -149,7 +153,7 @@ actor AgentRuntime {
                         try await Self.execute(
                             call,
                             index: index,
-                            registry: self.tools
+                            resolver: resolver
                         )
                     }
                 }
@@ -172,23 +176,24 @@ actor AgentRuntime {
     private nonisolated static func execute(
         _ call: ProviderToolCall,
         index: Int,
-        registry: ToolRegistry?
+        resolver: ActionResolver
     ) async throws -> ToolExecutionOutcome {
 
-        do {
-            guard let registry else {
-                throw ToolError.unknownTool(call.name)
-            }
+        var resolvedAction: ResolvedAction?
 
+        do {
+            // Resolve the requested action.
+            let action = try await resolver.resolve(named: call.name)
+            resolvedAction = action
+
+            // Decode arguments.
             let arguments = try JSONDecoder().decode(
-                AgentTool.Arguments.self,
+                [String: JSONValue].self,
                 from: Data(call.arguments.utf8)
             )
 
-            let result = try await registry.execute(
-                name: call.name,
-                arguments: arguments
-            )
+            // Execute the action.
+            let result = try await action.execute(arguments: arguments)
 
             let data = try JSONEncoder().encode(result)
             let content = String(decoding: data, as: UTF8.self)
@@ -200,7 +205,7 @@ actor AgentRuntime {
                 content: content,
                 actionResult: ActionResult(
                     actionName: call.name,
-                    executionSource: .developerTool,
+                    executionSource: action.executionSource,
                     status: .success
                 )
             )
@@ -217,6 +222,14 @@ actor AgentRuntime {
                 ])
             )
 
+            // Only record an ActionResult if resolution succeeded.
+            let actionResult = ActionResult(
+                actionName: call.name,
+                executionSource: resolvedAction?.executionSource ?? .developerTool,
+                status: .failure,
+                errorMessage: message
+            )
+
             return ToolExecutionOutcome(
                 index: index,
                 toolCallID: call.id,
@@ -224,21 +237,18 @@ actor AgentRuntime {
                 content: errorData.map {
                     String(decoding: $0, as: UTF8.self)
                 } ?? message,
-                actionResult: ActionResult(
-                    actionName: call.name,
-                    executionSource: .developerTool,
-                    status: .failure,
-                    errorMessage: message
-                )
+                actionResult: actionResult
             )
         }
     }
 }
+
+// MARK: - Tool Execution Outcome
 
 private struct ToolExecutionOutcome: Sendable {
     let index: Int
     let toolCallID: String
     let toolName: String
     let content: String
-    let actionResult: ActionResult
+    let actionResult: ActionResult?
 }

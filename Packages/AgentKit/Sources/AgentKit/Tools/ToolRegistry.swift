@@ -9,12 +9,12 @@ import Foundation
 
 /// Stores and manages tools available to an agent.
 public actor ToolRegistry {
-    private var tools: [String: AgentTool] = [:]
+    private var tools: [String: DeveloperTool] = [:]
 
     public init() {}
 
     /// Registers a tool.
-    public func register(_ tool: AgentTool) throws {
+    public func register(_ tool: DeveloperTool) throws {
         guard !tools.keys.contains(tool.name) else {
             throw ToolError.duplicateTool(tool.name)
         }
@@ -23,7 +23,7 @@ public actor ToolRegistry {
     }
 
     /// Returns a registered tool by name.
-    public func tool(named name: String) throws -> AgentTool {
+    public func tool(named name: String) throws -> DeveloperTool {
         guard let tool = tools[name] else {
             throw ToolError.unknownTool(name)
         }
@@ -32,14 +32,14 @@ public actor ToolRegistry {
     }
 
     /// Returns definitions for all registered tools.
-    public func allTools() -> [AgentTool] {
+    public func allTools() -> [DeveloperTool] {
         Array(tools.values)
     }
 
     /// Executes a registered tool.
     public func execute(
         name: String,
-        arguments: AgentTool.Arguments
+        arguments: DeveloperTool.Arguments
     ) async throws -> JSONValue {
         let tool = try tool(named: name)
 

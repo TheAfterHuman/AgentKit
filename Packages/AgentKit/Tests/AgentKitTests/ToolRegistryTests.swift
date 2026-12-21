@@ -69,7 +69,7 @@ struct ToolRegistryTests {
     func testExecuteToolSuccessfully() async throws {
         let registry = ToolRegistry()
 
-        let tool = try AgentTool(
+        let tool = try DeveloperTool(
             name: "add_numbers",
             description: "Adds two numbers",
             parameters: .object([:])
@@ -114,7 +114,7 @@ struct ToolRegistryTests {
     func testToolExecutionFailure() async throws {
         let registry = ToolRegistry()
 
-        let tool = try AgentTool(
+        let tool = try DeveloperTool(
             name: "failing_tool",
             description: "A tool that fails",
             parameters: .object([:])
@@ -138,8 +138,8 @@ struct ToolRegistryTests {
         }
     }
 
-    private func makeTool(name: String) throws -> AgentTool {
-        try AgentTool(
+    private func makeTool(name: String) throws -> DeveloperTool {
+        try DeveloperTool(
             name: name,
             description: "Test tool",
             parameters: .object([:])

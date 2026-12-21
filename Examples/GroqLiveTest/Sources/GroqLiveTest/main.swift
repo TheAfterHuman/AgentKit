@@ -194,7 +194,7 @@ struct GroqLiveTest {
         let provider = try makeProvider()
         let registry = ToolRegistry()
 
-        let addNumbers = try AgentTool(
+        let addNumbers = try DeveloperTool(
             name: "add_numbers",
             description: "Adds two integers.",
             parameters: .object([

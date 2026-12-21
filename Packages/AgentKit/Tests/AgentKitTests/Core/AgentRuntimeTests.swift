@@ -81,7 +81,7 @@ final class AgentRuntimeTests: XCTestCase {
     }
 
     func testRunRecordsSuccessfulToolExecution() async throws {
-        let tool = try AgentTool(
+        let tool = try DeveloperTool(
             name: "get_balance",
             description: "Gets account balance",
             parameters: .object([:])
@@ -182,7 +182,7 @@ final class AgentRuntimeTests: XCTestCase {
         let registry = ToolRegistry()
 
         try await registry.register(
-            AgentTool(
+            DeveloperTool(
                 name: "get_balance",
                 description: "Gets account balance",
                 parameters: .object([:])
@@ -242,7 +242,7 @@ final class AgentRuntimeTests: XCTestCase {
 
         for name in ["tool_a", "tool_b", "tool_c"] {
             try await registry.register(
-                AgentTool(
+                DeveloperTool(
                     name: name,
                     description: "Test tool",
                     parameters: .object([:])
@@ -290,7 +290,7 @@ final class AgentRuntimeTests: XCTestCase {
         let registry = ToolRegistry()
 
         try await registry.register(
-            AgentTool(
+            DeveloperTool(
                 name: "slow_tool",
                 description: "Slow tool",
                 parameters: .object([:])
@@ -301,7 +301,7 @@ final class AgentRuntimeTests: XCTestCase {
         )
 
         try await registry.register(
-            AgentTool(
+            DeveloperTool(
                 name: "fast_tool",
                 description: "Fast tool",
                 parameters: .object([:])
@@ -352,7 +352,7 @@ final class AgentRuntimeTests: XCTestCase {
         let registry = ToolRegistry()
 
         try await registry.register(
-            AgentTool(
+            DeveloperTool(
                 name: "slow_tool",
                 description: "A tool that waits",
                 parameters: .object([:])
@@ -426,7 +426,7 @@ final class AgentRuntimeTests: XCTestCase {
         let registry = ToolRegistry()
 
         try await registry.register(
-            AgentTool(
+            DeveloperTool(
                 name: "successful_tool",
                 description: "A tool that succeeds",
                 parameters: .object([:])
@@ -436,7 +436,7 @@ final class AgentRuntimeTests: XCTestCase {
         )
 
         try await registry.register(
-            AgentTool(
+            DeveloperTool(
                 name: "failing_tool",
                 description: "A tool that fails",
                 parameters: .object([:])
@@ -508,7 +508,7 @@ final class AgentRuntimeTests: XCTestCase {
 
         for name in ["tool_a", "tool_b"] {
             try await registry.register(
-                AgentTool(
+                DeveloperTool(
                     name: name,
                     description: "A slow tool",
                     parameters: .object([:])
@@ -586,7 +586,7 @@ final class AgentRuntimeTests: XCTestCase {
         let registry = ToolRegistry()
 
         try await registry.register(
-            AgentTool(
+            DeveloperTool(
                 name: "final_tool",
                 description: "A test tool",
                 parameters: .object([:])
