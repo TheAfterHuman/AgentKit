@@ -12,3 +12,8 @@ xcuserdata/
 
 # Credentials
 .netrc
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
