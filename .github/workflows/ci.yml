@@ -1,0 +1,27 @@
+name: AgentKit CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Build and Test
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Swift Version
+        run: swift --version
+
+      - name: Build AgentKit
+        working-directory: Packages/AgentKit
+        run: swift build
+
+      - name: Run Tests
+        working-directory: Packages/AgentKit
+        run: swift test
