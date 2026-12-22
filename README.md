@@ -37,21 +37,23 @@ AgentKit aims to provide these capabilities through a reusable, provider-indepen
 ## Architecture
 
 ```text
-                 Agent
-                   |
-              AgentRuntime
-                   |
-             ActionResolver
-                   |
-          +--------+--------+
-          |                 |
-     Developer Tools   AgentKit Capabilities
-          |                 |
-          +--------+--------+
-                   |
-              Execution
-                   |
+                
+                  Agent
+                    |
+               AgentRuntime
+                    |
+             +------+------+
+             |             |
+         LLMProvider   ActionResolver
+             |             |
+       Provider Layer  Developer Tools
+             |             |
+          HTTP API     Tool Execution
+             |             |
+             +------+------+
+                    |
               AgentResponse
+
 ```
 
 The provider layer is independent of the agent runtime:
@@ -79,8 +81,11 @@ Developers provide application-specific tools, while AgentKit manages the agent 
 ## Project Structure
 
 ```text
+
 AgentKit/
-├── .gitignore
+├── .github/
+│   └── workflows/
+│       └── ci.yml
 ├── Examples/
 │   └── GroqLiveTest/
 │       ├── Package.swift
@@ -89,30 +94,19 @@ AgentKit/
 │       │       └── main.swift
 │       └── Tests/
 │           └── GroqLiveTestTests/
-│               └── GroqLiveTestTests.swift
-│
-└── Packages/
-    └── AgentKit/
-        ├── Package.swift
-        ├── Sources/
-        │   └── AgentKit/
-        │       ├── AgentKit.swift
-        │       ├── Agent/
-        │       ├── Core/
-        │       ├── Tools/
-        │       ├── Providers/
-        │       ├── Execution/
-        │       ├── Context/
-        │       ├── Discovery/
-        │       ├── Planning/
-        │       ├── UIInteraction/
-        │       ├── Memory/
-        │       └── Permissions/
-        └── Tests/
-            └── AgentKitTests/
-                ├── Core/
-                ├── Providers/
-                └── [test files]
+├── Packages/
+│   └── AgentKit/
+│       ├── Package.swift
+│       ├── Sources/
+│       │   └── AgentKit/
+│       │       ├── Core/
+│       │       ├── Tools/
+│       │       ├── Providers/
+│       │       └── Execution/
+│       └── Tests/
+│           └── AgentKitTests/
+└── README.md
+
 ```
 
 ## Example
