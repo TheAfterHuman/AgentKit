@@ -247,4 +247,4 @@ swift run
 
 ## License
 
-License and distribution details will be added before the first public release.
+AgentKit is released under the MIT License. See [LICENSE](LICENSE) for details.
